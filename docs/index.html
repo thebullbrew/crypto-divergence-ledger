@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Divergence Ledger — Blockchain Liquidity, Counted Honestly</title>
+<meta name="description" content="Blockchain impermanent loss calculator: LP farming vs holding, with fees and rewards priced in and a break-even solver. Demo, not financial advice.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<meta name="theme-color" content="#0e1a13">
+<style>
+  :root{
+    --bg:#0e1a13; --bg2:#12241a; --surface:#152b1e; --surface2:#1a3525;
+    --ink:#f0ead8; --muted:#a8b8a0; --brass:#c2a15c; --brass2:#e8d5a0;
+    --copper:#b87347; --line:#2c4a36; --bad:#c0563a; --good:#8fbc6e; --warn:#d9a441;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--ink); font-family:Georgia,'Times New Roman',serif; line-height:1.5;
+    background-image:radial-gradient(ellipse at 50% -10%, #234431 0%, var(--bg) 55%);}
+  .wrap{max-width:880px; margin:0 auto; padding:28px 18px 60px;}
+  header{text-align:center; padding:26px 10px 8px; border-bottom:3px double var(--brass); margin-bottom:8px;}
+  .kicker{letter-spacing:.35em; text-transform:uppercase; font-size:11px; color:var(--brass2);}
+  h1{font-size:clamp(34px,7vw,54px); font-weight:700; letter-spacing:.02em; margin:8px 0 4px;}
+  h1 em{color:var(--brass2); font-style:italic;}
+  .sub{font-style:italic; color:var(--muted); font-size:clamp(14px,2.6vw,17px); max-width:640px; margin:6px auto 14px;}
+  .demo-tag{display:inline-block; border:1px solid var(--brass); color:var(--brass2); padding:2px 12px; font-size:11px; letter-spacing:.25em; text-transform:uppercase; border-radius:2px;}
+  h2{font-size:20px; color:var(--brass2); letter-spacing:.06em; margin:0 0 12px; text-transform:uppercase; font-weight:600;}
+  .card{background:linear-gradient(180deg,var(--surface2),var(--surface)); border:1px solid var(--line); border-top:3px solid var(--brass); padding:20px; margin:18px 0; box-shadow:0 10px 30px rgba(0,0,0,.45);}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px 20px;}
+  @media(max-width:620px){.grid{grid-template-columns:1fr;}}
+  label{display:block; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:5px;}
+  input,select{width:100%; background:#0a1710; border:1px solid var(--line); color:var(--ink); padding:10px 12px; font-family:Georgia,serif; font-size:17px; border-radius:2px;}
+  input:focus,select:focus{outline:1px solid var(--brass); border-color:var(--brass);}
+  .hint{font-size:12px; color:var(--muted); font-style:italic; margin-top:4px;}
+  .seal-wrap{text-align:center; padding:10px 0 2px;}
+  .seal{display:inline-block; border:3px double currentColor; border-radius:50%; width:172px; height:172px; transform:rotate(-7deg); padding:34px 12px 0; font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:19px; line-height:1.25;}
+  .seal small{display:block; font-size:10px; letter-spacing:.2em; margin-top:6px; font-weight:400;}
+  .seal.good{color:var(--good);} .seal.bad{color:var(--bad);} .seal.warn{color:var(--warn);}
+  .big{text-align:center; margin:14px 0 4px;}
+  .big .num{font-size:clamp(40px,9vw,60px); color:var(--brass2); font-weight:700;}
+  .big .lbl{font-size:12px; letter-spacing:.25em; text-transform:uppercase; color:var(--muted);}
+  .vs{text-align:center; color:var(--muted); font-style:italic; margin-bottom:6px;}
+  table{width:100%; border-collapse:collapse; font-size:15px;}
+  th,td{padding:9px 8px; border-bottom:1px solid var(--line); text-align:right;}
+  th:first-child,td:first-child{text-align:left;}
+  th{color:var(--muted); font-size:11px; letter-spacing:.15em; text-transform:uppercase; font-weight:400;}
+  .rows div{display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px dotted var(--line); font-size:15px;}
+  .rows div span:last-child{font-weight:700;}
+  .solver{background:#0a1710; border:1px dashed var(--brass); padding:16px; text-align:center; margin-top:14px;}
+  .solver .num{font-size:34px; color:var(--brass2); font-weight:700;}
+  .note{font-size:13.5px; color:var(--muted); font-style:italic;}
+  .btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
+  button{background:var(--brass); color:#0e1a13; border:none; padding:11px 18px; font-family:Georgia,serif; font-size:14px; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; border-radius:2px; font-weight:700;}
+  button.ghost{background:transparent; color:var(--brass2); border:1px solid var(--brass);}
+  button:hover{filter:brightness(1.12);}
+  footer{margin-top:30px; border-top:3px double var(--brass); padding-top:14px; font-size:12.5px; color:var(--muted); text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">The Bull Brew · Crypto Finance Series</div>
+    <h1>The Divergence <em>Ledger</em></h1>
+    <p class="sub">Blockchain liquidity, counted honestly — what impermanent loss really costs a 50/50 pool, and whether fees and farming rewards actually pay it back.</p>
+    <span class="demo-tag">Demo · Sample Data · Not Financial Advice</span>
+  </header>
+
+  <div class="card">
+    <h2>The Position</h2>
+    <div class="grid">
+      <div><label>Total deposit (USD, split 50 / 50)</label><input id="amt" type="number" min="0" step="any" value="10000"></div>
+      <div><label>Pool (label)</label><input id="pool" type="text" value="Sample Token A / Token B pool (demo)"></div>
+      <div><label>Token A price change (%)</label><input id="chgA" type="number" step="any" value="200"><div class="hint">Over the whole hold. +200% means it tripled.</div></div>
+      <div><label>Token B price change (%)</label><input id="chgB" type="number" step="any" value="0"><div class="hint">0% for a stablecoin leg. Negative if it fell.</div></div>
+      <div><label>Trading-fee APY earned by LPs (%)</label><input id="feeApy" type="number" step="any" value="6"></div>
+      <div><label>Farming / incentive APY (%)</label><input id="farmApy" type="number" step="any" value="5"><div class="hint">Reward tokens, at face value — haircut them yourself if you doubt them.</div></div>
+      <div><label>Hold (years)</label><input id="years" type="number" step="any" value="1"></div>
+      <div><label>Gas + exit costs (% of deposit, one-time)</label><input id="gas" type="number" step="any" value="0.5"></div>
+    </div>
+    <div class="btns">
+      <button id="saveBtn" class="ghost" type="button">Save my numbers</button>
+      <button id="copyBtn" type="button">Copy the ledger</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>The Ledger</h2>
+    <div class="seal-wrap"><div class="seal warn" id="seal">—<small>The Divergence Ledger</small></div></div>
+    <div class="big"><div class="num" id="ilPct">—</div><div class="lbl">Impermanent loss vs simply holding</div></div>
+    <p class="vs" id="vsLine"></p>
+    <div class="rows">
+      <div><span>Price divergence (A relative to B)</span><span id="rDiv">—</span></div>
+      <div><span>If you had just held — end value</span><span id="rHold">—</span></div>
+      <div><span>LP position before fees &amp; rewards</span><span id="rLpRaw">—</span></div>
+      <div><span>Impermanent loss</span><span id="rIlUsd">—</span></div>
+      <div><span>Fees + farming earned</span><span id="rRewards">—</span></div>
+      <div><span>Gas + exit costs</span><span id="rGas">—</span></div>
+      <div><span>LP position, all-in — end value</span><span id="rLpNet">—</span></div>
+      <div><span>LP vs Hold, all-in</span><span id="rNet">—</span></div>
+    </div>
+    <div class="solver">
+      <div style="font-size:11px; letter-spacing:.25em; text-transform:uppercase; color:var(--muted);">Break-even reward APY — total fees + farming the pool must pay to tie holding</div>
+      <div class="num" id="beApy">—</div>
+      <div class="note" id="beNote"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Two Roads for the Same Dollars</h2>
+    <table>
+      <tr><th>Road</th><th>End value</th><th>Gain / loss</th></tr>
+      <tr><td>Hold both tokens 50 / 50</td><td id="tHold">—</td><td id="tHoldGain">—</td></tr>
+      <tr><td>Provide liquidity (before rewards)</td><td id="tLpRaw">—</td><td id="tLpRawGain">—</td></tr>
+      <tr><td>Provide liquidity (fees + farming, net of gas)</td><td id="tLpNet">—</td><td id="tLpNetGain">—</td></tr>
+    </table>
+    <p class="note" id="edgeNote" style="margin-top:12px;"></p>
+  </div>
+
+  <div class="card">
+    <h2>How Bad Does Divergence Get?</h2>
+    <table>
+      <tr><th>Price ratio moves</th><th>Impermanent loss</th><th>Reward APY needed (1 yr)</th></tr>
+      <tbody id="sensBody"></tbody>
+    </table>
+    <p class="note" style="margin-top:10px;">For a classic 50/50 constant-product pool. Loss is measured against holding — the pool sells your winner and buys your loser, automatically, all the way up and all the way down.</p>
+  </div>
+
+  <div class="card">
+    <h2>How the ledger works</h2>
+    <p class="note" style="font-style:normal; color:var(--ink); font-size:14.5px;">
+      A 50/50 automated market maker keeps half its value in each token. When one token outruns the other, the pool
+      rebalances against you: it trims the winner and stacks the loser. Holding keeps the full ride; the pool does not.
+      The gap is impermanent loss — “impermanent” only if prices come back. This ledger computes it exactly for a
+      constant-product pool (LP value grows with the geometric mean of the two prices, holding with the arithmetic mean),
+      then credits trading fees and farming rewards compounded over your hold, charges gas and exit costs, and stamps the
+      result. The break-even APY solves for the total reward rate at which the pool exactly ties holding. If a pool pays
+      less than that, the yield is not income. It is partial compensation for a loss you can now measure.
+    </p>
+  </div>
+
+  <footer>
+    Demo calculator with sample and user-entered figures only. No wallet connects, no funds move, no pool is endorsed or rated here, and nothing is a price prediction or financial advice. Concentrated-liquidity and weighted pools diverge differently — this ledger is for the classic 50/50 pool.
+  </footer>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const FIELDS = ["amt","pool","chgA","chgB","feeApy","farmApy","years","gas"];
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : 0; };
+const money = v => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const pct = (v, d=2) => (v*100).toFixed(d) + "%";
+
+function calc(){
+  const P = Math.max(0, num("amt"));
+  const years = Math.max(0.01, num("years"));
+  const pa = Math.max(0.0001, 1 + num("chgA")/100);
+  const pb = Math.max(0.0001, 1 + num("chgB")/100);
+  const totalApy = (num("feeApy") + num("farmApy"))/100;
+  const gasPct = num("gas")/100;
+
+  const holdEnd = P * (pa + pb) / 2;
+  const lpRaw = P * Math.sqrt(pa * pb);
+  const ilUsd = lpRaw - holdEnd;
+  const ilPct = holdEnd > 0 ? lpRaw/holdEnd - 1 : 0;
+  const ratio = pa / pb;
+  const div = Math.max(ratio, 1/ratio);
+
+  const lpGross = lpRaw * Math.pow(1 + totalApy, years);
+  const rewards = lpGross - lpRaw;
+  const gasUsd = P * gasPct;
+  const lpNet = lpGross - gasUsd;
+  const netVsHold = lpNet - holdEnd;
+
+  // Break-even total APY: lpRaw*(1+r)^years - gas = holdEnd
+  const beApy = Math.pow(Math.max(0,(holdEnd + gasUsd)) / Math.max(1, lpRaw), 1/years) - 1;
+
+  let seal, cls;
+  if (Math.abs(ilPct) < 0.001 && netVsHold >= 0) { seal = "NO DIVERGENCE"; cls = "good"; }
+  else if (netVsHold > P * 0.02)                 { seal = "LP WINS"; cls = "good"; }
+  else if (netVsHold >= -P * 0.005)               { seal = "DEAD HEAT"; cls = "warn"; }
+  else if (ilPct <= -0.20)                        { seal = "IL EATS IT"; cls = "bad"; }
+  else                                            { seal = "HOLD WINS"; cls = "bad"; }
+
+  const s = $("seal");
+  s.className = "seal " + cls;
+  s.innerHTML = seal + "<small>The Divergence Ledger</small>";
+
+  $("ilPct").textContent = pct(ilPct);
+  $("vsLine").textContent = "The pool rebalanced against you by " + money(-ilUsd) + ". Fees and farming paid back " + money(rewards) + " before gas.";
+  $("rDiv").textContent = div.toFixed(2) + "×";
+  $("rHold").textContent = money(holdEnd);
+  $("rLpRaw").textContent = money(lpRaw);
+  $("rIlUsd").textContent = money(ilUsd) + " (" + pct(ilPct) + ")";
+  $("rRewards").textContent = "+" + money(rewards) + " at " + pct(totalApy,1) + " combined APY";
+  $("rGas").textContent = "-" + money(gasUsd);
+  $("rLpNet").textContent = money(lpNet);
+  $("rNet").textContent = (netVsHold >= 0 ? "+" : "") + money(netVsHold);
+
+  $("beApy").textContent = pct(Math.max(0, beApy),1);
+  $("beNote").textContent = totalApy >= beApy
+    ? "The pool clears the bar — fees and farming, on these assumptions, more than repay the divergence."
+    : "The pool falls short — it would need to pay at least this much, every year, for providing liquidity to tie simply holding.";
+
+  $("tHold").textContent = money(holdEnd); $("tHoldGain").textContent = money(holdEnd - P);
+  $("tLpRaw").textContent = money(lpRaw); $("tLpRawGain").textContent = money(lpRaw - P);
+  $("tLpNet").textContent = money(lpNet); $("tLpNetGain").textContent = money(lpNet - P);
+  $("edgeNote").textContent = "All-in, providing liquidity " + (netVsHold >= 0 ? "beats" : "trails") + " holding by " + money(Math.abs(netVsHold)) +
+    " over " + years + (years === 1 ? " year" : " years") + ", on a " + div.toFixed(2) + "× divergence between the two tokens.";
+
+  const rows = [1, 1.25, 1.5, 2, 3, 5, 10];
+  $("sensBody").innerHTML = rows.map(r => {
+    const il = 2*Math.sqrt(r)/(1+r) - 1;
+    const need = Math.pow(1/(1+il), 1) - 1;
+    return "<tr><td>" + r + "×</td><td>" + pct(il) + "</td><td>" + pct(Math.max(0,need),1) + "</td></tr>";
+  }).join("");
+
+  return { seal, ilPct, netVsHold, beApy };
+}
+
+let last = null;
+function run(){ last = calc(); }
+FIELDS.forEach(id => $(id).addEventListener("input", run));
+$("saveBtn").addEventListener("click", () => {
+  const data = {}; FIELDS.forEach(id => data[id] = $(id).value);
+  try { localStorage.setItem("divergence-ledger", JSON.stringify(data)); } catch(e) {}
+  $("saveBtn").textContent = "Saved ✓"; setTimeout(() => $("saveBtn").textContent = "Save my numbers", 1500);
+});
+$("copyBtn").addEventListener("click", () => {
+  if (!last) return;
+  const txt = "The Divergence Ledger — " + $("pool").value + ": impermanent loss " + pct(last.ilPct) + ", LP vs hold all-in " + money(last.netVsHold) + ". Seal: " + last.seal + ". Break-even reward APY: " + pct(Math.max(0,last.beApy),1) + ". (Demo calculator — not financial advice.)";
+  if (navigator.clipboard) navigator.clipboard.writeText(txt);
+  $("copyBtn").textContent = "Copied ✓"; setTimeout(() => $("copyBtn").textContent = "Copy the ledger", 1500);
+});
+try {
+  const saved = JSON.parse(localStorage.getItem("divergence-ledger") || "null");
+  if (saved) FIELDS.forEach(id => { if (saved[id] !== undefined) $(id).value = saved[id]; });
+} catch(e) {}
+run();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
